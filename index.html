@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <titleEditor de Texto - Estilo Word</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        secondary: '#64748b',
+                        dark: '#1e293b',
+                        light: '#f8fafc',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .editor-content {
+                min-height: 800px;
+            }
+            .resize-handle {
+                width: 10px;
+                height: 10px;
+                background: #2563eb;
+                position: absolute;
+                right: -5px;
+                bottom: -5px;
+                cursor: se-resize;
+                border-radius: 50%;
+            }
+            .img-wrapper {
+                display: inline-block;
+                position: relative;
+                margin: 5px;
+                cursor: move;
+            }
+            .selected {
+                outline: 2px solid #2563eb;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen">
+    <div class="container mx-auto px-2 py-4 max-w-5xl">
+        <header class="mb-4 text-center">
+            <h1 class="text-[clamp(1.5rem,2vw,2rem)] font-bold text-dark mb-1">📝 Editor de Texto - Estilo Word</h1>
+            <p class="text-gray-600">Escreva, formate e insira desenhos/imagens no seu documento</p>
+        </header>
+
+        <!-- Barra de Ferramentas -->
+        <div class="bg-white rounded-t-lg shadow-md p-3 flex flex-wrap items-center gap-3 border-b border-gray-200">
+            <!-- Formatação de Texto -->
+            <div class="flex items-center gap-1 border-r pr-3">
+                <button id="btnNegrito" class="p-2 rounded hover:bg-gray-100 transition" title="Negrito">
+                    <i class="fa fa-bold text-lg"></i>
+                </button>
+                <button id="btnItalico" class="p-2 rounded hover:bg-gray-100 transition" title="Itálico">
+                    <i class="fa fa-italic text-lg"></i>
+                </button>
+                <button id="btnSublinhado" class="p-2 rounded hover:bg-gray-100 transition" title="Sublinhado">
+                    <i class="fa fa-underline text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Alinhamento -->
+            <div class="flex items-center gap-1 border-r pr-3">
+                <button id="btnEsquerda" class="p-2 rounded hover:bg-gray-100 transition" title="Alinhar à esquerda">
+                    <i class="fa fa-align-left text-lg"></i>
+                </button>
+                <button id="btnCentro" class="p-2 rounded hover:bg-gray-100 transition" title="Alinhar ao centro">
+                    <i class="fa fa-align-center text-lg"></i>
+                </button>
+                <button id="btnDireita" class="p-2 rounded hover:bg-gray-100 transition" title="Alinhar à direita">
+                    <i class="fa fa-align-right text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Fonte e Tamanho -->
+            <div class="flex items-center gap-2 border-r pr-3">
+                <select id="fonteTexto" class="border rounded px-2 py-1 text-sm">
+                    <option value="Arial">Arial</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                    <option value="Verdana">Verdana</option>
+                </select>
+                <select id="tamanhoFonte" class="border rounded px-2 py-1 text-sm">
+                    <option value="12px">12</option>
+                    <option value="14px" selected>14</option>
+                    <option value="16px">16</option>
+                    <option value="18px">18</option>
+                    <option value="20px">20</option>
+                    <option value="24px">24</option>
+                </select>
+                <input type="color" id="corTexto" value="#000000" class="w-8 h-7 rounded cursor-pointer border-0" title="Cor do texto">
+            </div>
+
+            <!-- Inserir Imagem -->
+            <div class="flex items-center gap-2">
+                <label for="inputImagem" class="bg-primary hover:bg-primary/90 text-white px-3 py-1.5 rounded cursor-pointer transition flex items-center gap-2 text-sm">
+                    <i class="fa fa-image"></i> Inserir Desenho/Imagem
+                </label>
+                <input type="file" id="inputImagem" accept="image/*" class="hidden">
+            </div>
+
+            <!-- Salvar -->
+            <button id="salvarDocumento" class="ml-auto bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded transition flex items-center gap-2 text-sm">
+                <i class="fa fa-save"></i> Salvar Arquivo
+            </button>
+        </div>
+
+        <!-- Área Principal de Edição -->
+        <div class="bg-white rounded-b-lg shadow-md p-6 relative">
+            <div 
+                id="editor" 
+                class="editor-content outline-none p-4"
+                contenteditable="true"
+                placeholder="Digite seu texto aqui... Você também pode inserir imagens, movê-las e redimensioná-las."
+            ></div>
+        </div>
+    </div>
+
+    <script>
+        // Elementos principais
+        const editor = document.getElementById('editor');
+        const inputImagem = document.getElementById('inputImagem');
+        const salvarDocumento = document.getElementById('salvarDocumento');
+        let selectedImage = null;
+        let isResizing = false;
+        let startX, startY, startWidth, startHeight;
+
+        // --- Funções de Formatação de Texto ---
+        function formatarComando(comando, valor = null) {
+            document.execCommand(comando, false, valor);
+            editor.focus();
+        }
+
+        // Botões de estilo
+        document.getElementById('btnNegrito').addEventListener('click', () => formatarComando('bold'));
+        document.getElementById('btnItalico').addEventListener('click', () => formatarComando('italic'));
+        document.getElementById('btnSublinhado').addEventListener('click', () => formatarComando('underline'));
+
+        // Alinhamento
+        document.getElementById('btnEsquerda').addEventListener('click', () => formatarComando('justifyLeft'));
+        document.getElementById('btnCentro').addEventListener('click', () => formatarComando('justifyCenter'));
+        document.getElementById('btnDireita').addEventListener('click', () => formatarComando('justifyRight'));
+
+        // Fonte, Tamanho e Cor
+        document.getElementById('fonteTexto').addEventListener('change', (e) => formatarComando('fontName', e.target.value));
+        document.getElementById('tamanhoFonte').addEventListener('change', (e) => formatarComando('fontSize', e.target.value));
+        document.getElementById('corTexto').addEventListener('input', (e) => formatarComando('foreColor', e.target.value));
+
+        // --- Inserir Imagem/Desenho Importado ---
+        inputImagem.addEventListener('change', function(e) {
+            const arquivo = e.target.files[0];
+            if (!arquivo) return;
+
+            const leitor = new FileReader();
+            leitor.onload = function(evento) {
+                // Cria container para imagem
+                const wrapper = document.createElement('div');
+                wrapper.className = 'img-wrapper';
+                
+                // Cria a imagem
+                const img = document.createElement('img');
+                img.src = evento.target.result;
+                img.style.maxWidth = '300px';
+                img.style.height = 'auto';
+                
+                // Adiciona evento de seleção
+                img.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selecionarImagem(wrapper);
+                });
+
+                // Adiciona alça de redimensionamento
+                const handle = document.createElement('div');
+                handle.className = 'resize-handle';
+                handle.addEventListener('mousedown', iniciarRedimensionamento);
+
+                wrapper.appendChild(img);
+                wrapper.appendChild(handle);
+
+                // Adiciona ao editor
+                const selection = window.getSelection();
+                if (selection.rangeCount > 0) {
+                    const range = selection.getRangeAt(0);
+                    range.insertNode(wrapper);
+                    // Move o cursor para depois da imagem
+                    range.setStartAfter(wrapper);
+                    range.collapse(true);
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                } else {
+                    editor.appendChild(wrapper);
+                }
+            };
+            leitor.readAsDataURL(arquivo);
+            inputImagem.value = ''; // Limpa para permitir inserir a mesma imagem novamente
+        });
+
+        // --- Seleção e Redimensioning ---
+        function selecionarImagem(wrapper) {
+            // Remove seleção anterior
+            if (selectedImage) selectedImage.classList.remove('selected');
+            selectedImage = wrapper;
+            selectedImage.classList.add('selected');
+        }
+
+        // Clicar fora deseleciona
+        editor.addEventListener('click', (e) => {
+            if (!e.target.closest('.img-wrapper') && selectedImage) {
+                selectedImage.classList.remove('selected');
+                selectedImage = null;
+            }
+        });
+
+        function iniciarRedimensionamento(e) {
+            e.preventDefault();
+            isResizing = true;
+            const img = selectedImage.querySelector('img');
+            startX = e.clientX;
+            startY = e.clientY;
+            startWidth = img.offsetWidth;
+            startHeight = img.offsetOffsetHeight;
+
+            function moverMouse(e) {
+                if (!isResizing) return;
+                const proporcao = startHeight / startWidth;
+                const novaLargura = startWidth + (e.clientX - startX);
+                if (novaLargura > 50) { // Tamanho mínimo
+                    img.style.width = novaLargura + 'px';
+                }
+            }
+
+            function pararRedimensionamento() {
+                isResizing = false;
+                document.removeEventListener('mousemove', moverMouse);
+            }
+
+            document.addEventListener('mousemove', moverMouse);
+            document.addEventListener('mouseup', pararRedimensionamento);
+        }
+
+        // --- Salvar Documento como HTML ---
+        salvarDocumento.addEventListener('click', () => {
+            const conteudo = editor.innerHTML;
+            const blob = new Blob([conteudo], {type: 'text/html'});
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'meu-documento.html';
+            link.click();
+        });
+    </script>
+</body>
+</html>
+/index.html
